@@ -35,9 +35,15 @@ Window {
     }
     function exportPng() {
         if (!Engine.hasImage || Engine.exporting) return
-        exportDialog.currentFolder = folderUrl()
-        exportDialog.selectedFile = folderUrl() + "/" + Engine.defaultExportName("png")
-        exportDialog.open()
+        saveDialog(exportDialogC, "png")
+    }
+    // A new dialog each time: Qt's portal dialog keeps the first file name it was ever given, so a reused
+    // one suggests that name for every later export.
+    function saveDialog(component, ext) {
+        const d = component.createObject(win, { currentFolder: folderUrl(), selectedFile: folderUrl() + "/" + Engine.defaultExportName(ext) })
+        d.accepted.connect(() => d.destroy())
+        d.rejected.connect(() => d.destroy())
+        d.open()
     }
     function folderUrl() {
         const dir = Cfg.pref("exportDir", "")
@@ -156,11 +162,7 @@ Window {
         id: outputC
         OutputSection {
             onSaveSizeRequested: sizeName.open()
-            onExportTextRequested: {
-                textDialog.currentFolder = win.folderUrl()
-                textDialog.selectedFile = win.folderUrl() + "/" + Engine.defaultExportName("txt")
-                textDialog.open()
-            }
+            onExportTextRequested: win.saveDialog(textDialogC, "txt")
             onCopyTextRequested: {
                 clip.text = Engine.text()
                 clip.selectAll()
@@ -417,21 +419,25 @@ Window {
         nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)", "All files (*)"]
         onAccepted: Engine.openBackground(selectedFile.toString())
     }
-    FileDialog {
-        id: exportDialog
-        title: "Export the wallpaper"
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "png"
-        nameFilters: ["PNG image (*.png)"]
-        onAccepted: Engine.exportPng(selectedFile.toString())
+    Component {
+        id: exportDialogC
+        FileDialog {
+            title: "Export the wallpaper"
+            fileMode: FileDialog.SaveFile
+            defaultSuffix: "png"
+            nameFilters: ["PNG image (*.png)"]
+            onAccepted: Engine.exportPng(selectedFile.toString())
+        }
     }
-    FileDialog {
-        id: textDialog
-        title: "Export the characters as text"
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "txt"
-        nameFilters: ["Text (*.txt)"]
-        onAccepted: Engine.exportText(selectedFile.toString())
+    Component {
+        id: textDialogC
+        FileDialog {
+            title: "Export the characters as text"
+            fileMode: FileDialog.SaveFile
+            defaultSuffix: "txt"
+            nameFilters: ["Text (*.txt)"]
+            onAccepted: Engine.exportText(selectedFile.toString())
+        }
     }
     ConfirmDialog {
         id: downloadConfirm

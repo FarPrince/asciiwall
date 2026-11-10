@@ -19,10 +19,18 @@ TextField {
     selectByMouse: true
     topPadding: 6; bottomPadding: 6; leftPadding: 4; rightPadding: 4
     inputMethodHints: Qt.ImhFormattedNumbersOnly
-    function fmt(v) { return Number(v).toFixed(decimals) }
+    // blank: show nothing while not being edited (there is no meaningful value); trim: drop trailing zeros (2.00 -> 2)
+    property bool blank: false
+    property bool trim: false
+    onBlankChanged: if (!activeFocus) text = fmt(value)
+    function fmt(v) {
+        if (blank) return ""
+        const t = Number(v).toFixed(decimals)
+        return trim && decimals > 0 ? t.replace(/\.?0+$/, "") : t
+    }
     function commit() {
         const v = parseFloat(text.trim().replace(",", "."))
-        if (!isNaN(v) && fmt(v) !== fmt(value)) submit(v)
+        if (!isNaN(v) && (blank || fmt(v) !== fmt(value))) submit(v)
         Qt.callLater(() => { if (!f.activeFocus) f.text = f.fmt(f.value) })
     }
     text: fmt(value)

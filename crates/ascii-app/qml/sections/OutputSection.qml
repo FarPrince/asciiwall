@@ -30,6 +30,71 @@ Column {
         }
         IconButton { icon: Icons.add; tip: "Save this size as a preset"; anchors.verticalCenter: parent.verticalCenter; onClicked: sec.saveSizeRequested() }
     }
+    // The open image's own size times a number: 1600 × 1067 at × 2 gives 3200 × 2134.
+    Row {
+        id: mult
+        visible: Engine.hasImage && baseW > 0
+        spacing: 8
+        readonly property var base: Engine.imageInfo.split(" × ")
+        readonly property int baseW: base.length === 2 ? parseInt(base[0]) : 0
+        readonly property int baseH: base.length === 2 ? parseInt(base[1]) : 0
+        readonly property real current: baseW > 0 ? Cfg.s.width / baseW : 0
+        // the size above is this image's size times one number (to the nearest pixel)
+        readonly property bool matches: baseW > 0 && Math.abs(Math.round(baseH * current) - Cfg.s.height) <= 1
+        readonly property real most: baseW > 0 ? 16384 / Math.max(baseW, baseH) : 1
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Image " + Engine.imageInfo + "  ×"
+            color: Theme.scheme.fgSurfaceVariant
+            font.pixelSize: Theme.body
+        }
+        NumField {
+            objectName: "sizeMultiplier"
+            width: 64
+            decimals: 3
+            trim: true
+            blank: !mult.matches
+            value: mult.current
+            onSubmit: (v) => {
+                const m = Math.min(Math.max(v, 0.01), mult.most)
+                Cfg.set("width", Math.round(mult.baseW * m))
+                Cfg.set("height", Math.round(mult.baseH * m))
+            }
+        }
+    }
+    Text {
+        visible: mult.visible
+        width: parent.width
+        wrapMode: Text.Wrap
+        color: Theme.scheme.fgSurfaceVariant
+        font.pixelSize: Theme.bodySmall
+        text: "Type a number to make the wallpaper that many times the image's size (up to " + (Math.floor(mult.most * 100) / 100) + ")."
+    }
+    // How many characters go across, whatever the size in pixels: it sets the font size to fit.
+    Row {
+        id: chars
+        visible: Engine.hasImage && cols > 0
+        spacing: 8
+        readonly property var grid: Engine.gridInfo.split(" ")
+        readonly property int cols: grid.length >= 3 ? parseInt(grid[0]) : 0
+        readonly property int rows: grid.length >= 3 ? parseInt(grid[2]) : 0
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "Characters across"; color: Theme.scheme.fgSurfaceVariant; font.pixelSize: Theme.body }
+        NumField {
+            objectName: "columnsField"
+            width: 64
+            value: chars.cols
+            onSubmit: (v) => Engine.setColumns(Math.round(Math.min(Math.max(v, 4), Cfg.s.width / 2)))
+        }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "× " + chars.rows + " down"; color: Theme.scheme.fgSurfaceVariant; font.pixelSize: Theme.body }
+    }
+    Text {
+        visible: chars.visible
+        width: parent.width
+        wrapMode: Text.Wrap
+        color: Theme.scheme.fgSurfaceVariant
+        font.pixelSize: Theme.bodySmall
+        text: "More characters means a smaller font (now " + (Math.round(Cfg.s.fontSize * 10) / 10) + "). Each character is a whole number of pixels wide, so you get the nearest count that fits."
+    }
     Column {
         width: parent.width
         spacing: 2

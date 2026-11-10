@@ -71,6 +71,8 @@ pub mod qobject {
         #[qinvokable]
         fn reset(self: Pin<&mut Engine>, key: &QString);
         #[qinvokable]
+        fn set_columns(self: Pin<&mut Engine>, cols: i32);
+        #[qinvokable]
         fn set_pref(self: Pin<&mut Engine>, key: &QString, value: &QString);
         #[qinvokable]
         fn set_system_dark(self: Pin<&mut Engine>, on: bool);
@@ -341,6 +343,9 @@ impl qobject::Engine {
     pub fn set(self: Pin<&mut Self>, key: &QString, value: &QString) {
         let (k, v) = (key.to_string(), json(value));
         self.call(|a| a.set(&k, v));
+    }
+    pub fn set_columns(self: Pin<&mut Self>, cols: i32) {
+        self.call(|a| a.set_columns(cols.max(1) as u32));
     }
     pub fn reset(self: Pin<&mut Self>, key: &QString) {
         let k = key.to_string();

@@ -399,6 +399,14 @@ impl App {
         self.after_change(&before);
     }
 
+    /// Sets the font size that gives [cols] characters across (or as near as whole-pixel cells allow).
+    pub fn set_columns(&mut self, cols: u32) {
+        let Some(font) = &self.font else { return };
+        let (adv, _, _) = font.em_metrics();
+        let cell = (self.settings.width as f32 / cols.max(1) as f32).round().max(2.0);
+        self.set("fontSize", json!(cell / adv));
+    }
+
     pub fn reset(&mut self, key: &str) {
         if let Some(v) = Settings::default().to_value().get(key) {
             self.set(key, v.clone());

@@ -74,6 +74,21 @@ QtObject {
         act(() => { Engine.undoStroke(); Engine.showView(0) }, 500)
         act(() => { d.check(Engine.strokeCount === 0, "undo removed the stroke"); Engine.setPref("theme", '"dark"') }, 600)
         for (const k of keys) { act(() => d.win.section = k, 700); snap("dark-" + k) }
+        // the image-size multiplier in Output (the section is open from the loop above)
+        act(() => {
+            const f = d.find(d.win.contentItem, "sizeMultiplier")
+            d.check(f !== null, "the multiplier field exists")
+            if (f) { f.text = "1.5"; f.commit() }
+        }, 600)
+        act(() => {
+            const c = JSON.parse(Engine.cfg), b = Engine.imageInfo.split(" × ")
+            d.check(c.width === Math.round(b[0] * 1.5) && c.height === Math.round(b[1] * 1.5), "the multiplier set the size")
+            d.check(d.find(d.win.contentItem, "sizeMultiplier").text === "1.5", "the multiplier field shows 1.5")
+        }, 50)
+        act(() => { const f = d.find(d.win.contentItem, "columnsField"); f.text = "300"; f.commit() }, 600)
+        act(() => d.check(Engine.gridInfo.startsWith("300 "), "300 characters across: " + Engine.gridInfo), 50)
+        snap("dark-multiplier")
+        act(() => { Engine.set("width", "1920"); Engine.set("height", "1080") }, 300)
         const exp = d.arg("--export", "")
         if (exp !== "") {
             act(() => { Engine.set("cutoutEnabled", "false"); Engine.exportPng(exp) }, 2500)

@@ -4,7 +4,7 @@
 %global appid io.github.farprince.asciiwall
 
 Name:           asciiwall
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Turn images into ASCII-art wallpapers
 
@@ -63,5 +63,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{appid}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{appid}.svg
 
 %changelog
+* Tue Nov 10 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.1-1
+- Output: a multiplier of the image's own size, and a "Characters across" field
+- The save dialog suggests the name of the image that is open now
+
 * Tue Nov 10 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.0-1
 - First release

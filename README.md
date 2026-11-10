@@ -15,7 +15,7 @@ Written in Rust, with a Qt Quick interface through CXX-Qt (no C++ files).
 Download the `.rpm` from the [releases page](https://github.com/FarPrince/asciiwall/releases) and install it:
 
 ```bash
-sudo dnf install ./asciiwall-0.1.0-1.fc45.x86_64.rpm
+sudo dnf install ./asciiwall-0.1.1-1.fc45.x86_64.rpm
 ```
 
 The spec file is `crates/ascii-app/packaging/asciiwall.spec`.
