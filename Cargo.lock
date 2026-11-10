@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "ascii-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ascii-core",
  "ascii-cutout",
@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "ascii-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ascii-core",
  "ascii-cutout",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "ascii-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ab_glyph",
  "fast_image_resize",
@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "ascii-cutout"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ascii-core",
  "md-5",

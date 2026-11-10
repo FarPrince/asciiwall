@@ -15,7 +15,7 @@ Written in Rust, with a Qt Quick interface through CXX-Qt (no C++ files).
 Download the `.rpm` from the [releases page](https://github.com/FarPrince/asciiwall/releases) and install it:
 
 ```bash
-sudo dnf install ./asciiwall-0.1.1-1.fc45.x86_64.rpm
+sudo dnf install ./asciiwall-0.1.2-1.fc45.x86_64.rpm
 ```
 
 The spec file is `crates/ascii-app/packaging/asciiwall.spec`.
@@ -25,7 +25,7 @@ The spec file is `crates/ascii-app/packaging/asciiwall.spec`.
 Fedora packages:
 
 ```bash
-sudo dnf install rust cargo qt6-qtbase-private-devel qt6-qtdeclarative-devel material-icons-fonts onnxruntime
+sudo dnf install rust cargo qt6-qtbase-private-devel qt6-qtdeclarative-devel onnxruntime
 ```
 
 Then:
@@ -83,7 +83,8 @@ cargo test -p ascii-core
 ```
 
 `tests/driver.qml` drives the real window off-screen and saves screenshots; its header says how to run it.
-`tools/check-icons.py` checks the icon code points against the installed Material Icons font.
+`tools/check-icons.py` checks the icon code points against the bundled Material Icons font
+(`crates/ascii-app/assets/`, Apache-2.0, built into the program).
 
 ## Where things are kept
 

@@ -1,15 +1,15 @@
 pragma Singleton
 import QtQuick
 
-// Material Icons code points, the same in every style (Material Icons, Round, Outlined, Sharp). Kept as \uXXXX
-// escapes; tools/check-icons.py checks each one against the installed font (Fedora ships 4.0.0, which lacks newer ones).
+// Material Icons code points, as the characters themselves. Every one must exist in the bundled Round font
+// (assets/MaterialIconsRound-Regular.otf, version 4.0.0, which lacks newer icons); tools/check-icons.py checks that.
 QtObject {
     readonly property string add: ""
     readonly property string addPhoto: ""
     readonly property string aspectRatio: ""
-    readonly property string autoFixHigh: ""
+    readonly property string autoFixHigh: ""
     readonly property string blurOn: ""
-    readonly property string bookmarkAdd: ""
+    readonly property string bookmarkAdd: ""
     readonly property string brush: ""
     readonly property string check: ""
     readonly property string checkCircle: ""
@@ -20,8 +20,8 @@ QtObject {
     readonly property string darkMode: ""   // brightness_2: Fedora's font has no dark_mode
     readonly property string error: ""
     readonly property string expandMore: ""
-    readonly property string fileDownload: ""
-    readonly property string fitScreen: ""
+    readonly property string fileDownload: ""
+    readonly property string fitScreen: ""
     readonly property string folderOpen: ""
     readonly property string fullscreen: ""
     readonly property string fullscreenExit: ""

@@ -4,12 +4,13 @@
 %global appid io.github.farprince.asciiwall
 
 Name:           asciiwall
-Version:        0.1.1
+Version:        0.1.2
 Release:        1%{?dist}
 Summary:        Turn images into ASCII-art wallpapers
 
-# The program is MIT. The Rust crates built into it are under MIT, Apache-2.0, BSD and similar licences.
-License:        MIT
+# The program is MIT. The Rust crates built into it are under MIT, Apache-2.0, BSD and similar licences,
+# and the Material Icons font built into it is Apache-2.0.
+License:        MIT AND Apache-2.0
 URL:            https://github.com/FarPrince/asciiwall
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 
@@ -23,7 +24,6 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  desktop-file-utils
 
 Requires:       qt6-qtdeclarative%{?_isa}
-Requires:       material-icons-fonts
 Requires:       hicolor-icon-theme
 # the AI cutout loads ONNX Runtime when first used; everything else works without it
 Recommends:     onnxruntime%{?_isa}
@@ -55,7 +55,7 @@ install -Dpm0644 crates/ascii-app/packaging/%{appid}.svg -t %{buildroot}%{_datad
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{appid}.desktop
 
 %files
-%license LICENSE
+%license LICENSE crates/ascii-app/assets/MaterialIcons-LICENSE.txt
 %doc README.md
 %{_bindir}/asciiwall
 %{_bindir}/ascii-cli
@@ -63,6 +63,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{appid}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{appid}.svg
 
 %changelog
+* Tue Nov 10 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.2-1
+- The icon font is built into the program; material-icons-fonts is no longer required
+
 * Tue Nov 10 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.1-1
 - Output: a multiplier of the image's own size, and a "Characters across" field
 - The save dialog suggests the name of the image that is open now

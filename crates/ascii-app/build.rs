@@ -28,6 +28,8 @@ fn main() {
     }
     CxxQtBuilder::new_qml_module(QmlModule::new("AsciiWall").qml_files(qml))
         .files(["src/bridge.rs"])
+        // the icon font travels inside the program, so nothing has to be installed system-wide for it
+        .qrc_resources(["assets/MaterialIconsRound-Regular.otf"])
         .qt_module("Quick")
         .build();
     // PreviewItem derives from a Qt Quick class, so its generated code needs Qt6Quick after it on the link line
