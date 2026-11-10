@@ -1,0 +1,4 @@
+# Built for the CPU of this machine (AVX2 / AVX-512 in the blur, blend and resize loops).
+# For a binary that runs on any x86-64, build with:  RUSTFLAGS="" cargo build --release
+[build]
+rustflags = ["-C", "target-cpu=native"]

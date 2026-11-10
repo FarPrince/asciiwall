@@ -1,0 +1,24 @@
+[package]
+name = "ascii-app"
+version.workspace = true
+edition.workspace = true
+description = "AsciiWall: images to ASCII-art wallpapers"
+
+[[bin]]
+name = "asciiwall"
+path = "src/main.rs"
+
+[dependencies]
+cxx = "1"
+cxx-qt = "0.10"
+cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
+serde.workspace = true
+serde_json.workspace = true
+ascii-core = { path = "../ascii-core" }
+ascii-cutout = { path = "../ascii-cutout" }
+material-colors = { version = "0.5", features = ["std", "quantize"] }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+ureq = "2"
+
+[build-dependencies]
+cxx-qt-build = { version = "0.10", features = ["link_qt_object_files"] }

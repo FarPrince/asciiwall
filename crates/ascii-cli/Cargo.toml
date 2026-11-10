@@ -1,0 +1,13 @@
+[package]
+name = "ascii-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "ascii-cli"
+path = "src/main.rs"
+
+[dependencies]
+ascii-core = { path = "../ascii-core" }
+ascii-cutout = { path = "../ascii-cutout" }
+serde_json.workspace = true

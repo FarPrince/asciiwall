@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=AsciiWall
+GenericName=ASCII Wallpaper Maker
+Comment=Turn images into ASCII-art wallpapers
+Exec=asciiwall %f
+Icon=io.github.farprince.asciiwall
+Terminal=false
+Categories=Graphics;2DGraphics;Qt;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/tiff;
+Keywords=ascii;wallpaper;text;art;
+StartupWMClass=io.github.farprince.asciiwall

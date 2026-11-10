@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="#0a0a0f"/>
+  <g font-family="DejaVu Sans Mono, monospace" font-weight="bold" font-size="24" text-anchor="middle">
+    <text x="64" y="40" fill="#5a4a3a">. : - : .</text>
+    <text x="64" y="62" fill="#c79a5e">: + # + :</text>
+    <text x="64" y="84" fill="#ffe08a">= # @ # =</text>
+    <text x="64" y="106" fill="#c79a5e">: + * + :</text>
+  </g>
+</svg>

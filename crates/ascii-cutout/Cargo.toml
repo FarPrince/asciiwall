@@ -1,0 +1,12 @@
+[package]
+name = "ascii-cutout"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ascii-core = { path = "../ascii-core" }
+# Fedora ships ONNX Runtime 1.26: loaded at run time (so the app starts without it), with the API level capped to match
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-22"] }
+ureq = "2"
+sha2 = "0.10"
+md-5 = "0.10"

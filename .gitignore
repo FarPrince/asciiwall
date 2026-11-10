@@ -1,0 +1,6 @@
+/target/
+/.claude/
+*.rpm
+# a third-party wallpaper used only as a local comparison target
+/wallhaven-*.png
+.qmlls.ini
