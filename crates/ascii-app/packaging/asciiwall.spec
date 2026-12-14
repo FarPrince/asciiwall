@@ -4,7 +4,7 @@
 %global appid io.github.farprince.asciiwall
 
 Name:           asciiwall
-Version:        0.1.2
+Version:        0.1.3
 Release:        1%{?dist}
 Summary:        Turn images into ASCII-art wallpapers
 
@@ -63,6 +63,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{appid}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{appid}.svg
 
 %changelog
+* Sun Dec 13 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.3-1
+- Build QML as bytecode only: the binary no longer requires libQt6Qml.so.6(Qt_X.Y_PRIVATE_API), so Qt minor upgrades are no longer blocked by this package
+
 * Tue Nov 10 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.2-1
 - The icon font is built into the program; material-icons-fonts is no longer required
 
