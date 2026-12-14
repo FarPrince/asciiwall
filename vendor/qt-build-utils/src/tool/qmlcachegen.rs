@@ -63,6 +63,8 @@ impl QtToolQmlCacheGen {
         // Qt_X.Y_PRIVATE_API and breaks it (and blocks the dnf upgrade) on every Qt minor release.
         let common_args = [
             "--only-bytecode".to_owned(),
+            // Qt 6.12 emits a lookup check that references a private symbol even with no AOT code
+            "--no-aot-validation".to_owned(),
             "-i".to_owned(),
             common_args.qmldir_path.to_string_lossy().into_owned(),
             "--resource".to_owned(),
@@ -131,6 +133,8 @@ impl QtToolQmlCacheGen {
         // Qt_X.Y_PRIVATE_API and breaks it (and blocks the dnf upgrade) on every Qt minor release.
         let common_args = [
             "--only-bytecode".to_owned(),
+            // Qt 6.12 emits a lookup check that references a private symbol even with no AOT code
+            "--no-aot-validation".to_owned(),
             "-i".to_owned(),
             common_args.qmldir_path.to_string_lossy().into_owned(),
             "--resource".to_owned(),
