@@ -8,6 +8,7 @@ use ascii_core::settings::{builtin_presets, Settings};
 use ascii_core::{export, render, Cache, Font, Fonts, Frame, Pixmap, Scene, View};
 use ascii_cutout::{infer, model};
 use serde_json::{json, Map, Value};
+use sha2::{Digest as _, Sha256};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,25 +21,90 @@ pub type Post = Arc<dyn Fn(Job) + Send + Sync>;
 pub type FrameSink = Arc<dyn Fn(Frame) + Send + Sync>;
 
 /// The reference app's Google Fonts, as paths in github.com/google/fonts.
-pub const GOOGLE_FONTS: [(&str, &str); 16] = [
-    ("Anonymous Pro", "ofl/anonymouspro/AnonymousPro-Regular.ttf"),
-    ("Courier Prime", "ofl/courierprime/CourierPrime-Regular.ttf"),
-    ("Cutive Mono", "ofl/cutivemono/CutiveMono-Regular.ttf"),
-    ("Fira Mono", "ofl/firamono/FiraMono-Regular.ttf"),
-    ("IBM Plex Mono", "ofl/ibmplexmono/IBMPlexMono-Regular.ttf"),
-    ("Inconsolata", "ofl/inconsolata/Inconsolata[wdth,wght].ttf"),
-    ("JetBrains Mono", "ofl/jetbrainsmono/JetBrainsMono[wght].ttf"),
-    ("Martian Mono", "ofl/martianmono/MartianMono[wdth,wght].ttf"),
-    ("Nova Mono", "ofl/novamono/NovaMono.ttf"),
-    ("Overpass Mono", "ofl/overpassmono/OverpassMono[wght].ttf"),
-    ("Roboto Mono", "ofl/robotomono/RobotoMono[wght].ttf"),
-    ("Share Tech Mono", "ofl/sharetechmono/ShareTechMono-Regular.ttf"),
-    ("Source Code Pro", "ofl/sourcecodepro/SourceCodePro[wght].ttf"),
-    ("Space Mono", "ofl/spacemono/SpaceMono-Regular.ttf"),
-    ("Ubuntu Mono", "ufl/ubuntumono/UbuntuMono-Regular.ttf"),
-    ("VT323", "ofl/vt323/VT323-Regular.ttf"),
+/// Family, path in the google/fonts repository, and SHA-256 of the file at the commit in GOOGLE_FONTS_BASE.
+pub const GOOGLE_FONTS: [(&str, &str, &str); 16] = [
+    (
+        "Anonymous Pro",
+        "ofl/anonymouspro/AnonymousPro-Regular.ttf",
+        "46d8b9a5f4b38fc9d30f3cdd676d4c6f78a9bef949bb1a8304216cc731eb87f8",
+    ),
+    (
+        "Courier Prime",
+        "ofl/courierprime/CourierPrime-Regular.ttf",
+        "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af",
+    ),
+    (
+        "Cutive Mono",
+        "ofl/cutivemono/CutiveMono-Regular.ttf",
+        "96a36a00079058684982f61ee334323f8b501d7b68dcecd6049a4f9177e3a62c",
+    ),
+    (
+        "Fira Mono",
+        "ofl/firamono/FiraMono-Regular.ttf",
+        "2e00b0cf3106a3d792f35711b7722740b76c02ee7300ea8c60f940584b7a8ac9",
+    ),
+    (
+        "IBM Plex Mono",
+        "ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+        "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+    ),
+    (
+        "Inconsolata",
+        "ofl/inconsolata/Inconsolata[wdth,wght].ttf",
+        "23ded25b447074d00659392bf9b1123d89df55cb07b0ad9bfef3366d199b5fcb",
+    ),
+    (
+        "JetBrains Mono",
+        "ofl/jetbrainsmono/JetBrainsMono[wght].ttf",
+        "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+    ),
+    (
+        "Martian Mono",
+        "ofl/martianmono/MartianMono[wdth,wght].ttf",
+        "c3467843ec1c2574b05fbcfd7147c7bfbcf63ddca8fc2bcb9d117f1bfb1b22e7",
+    ),
+    (
+        "Nova Mono",
+        "ofl/novamono/NovaMono.ttf",
+        "972003afed7bf63cbc20c83f06899354ebaf006a3a9fdcd40ef228cc1df55ae9",
+    ),
+    (
+        "Overpass Mono",
+        "ofl/overpassmono/OverpassMono[wght].ttf",
+        "49f230e10251608f0ae1a2ce46be768d7b9ddcbe5cdca2e9f6b762fcbce1ae4f",
+    ),
+    (
+        "Roboto Mono",
+        "ofl/robotomono/RobotoMono[wght].ttf",
+        "66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b",
+    ),
+    (
+        "Share Tech Mono",
+        "ofl/sharetechmono/ShareTechMono-Regular.ttf",
+        "9ceab1f87414829af259c0f537573ae03ef7dd3147c0b27a36a1a0beb6732677",
+    ),
+    (
+        "Source Code Pro",
+        "ofl/sourcecodepro/SourceCodePro[wght].ttf",
+        "b400fc584e10aff25d0e775ce181b4fc1c5ea1b5dc37b81aeb2084375b945790",
+    ),
+    (
+        "Space Mono",
+        "ofl/spacemono/SpaceMono-Regular.ttf",
+        "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18",
+    ),
+    (
+        "Ubuntu Mono",
+        "ufl/ubuntumono/UbuntuMono-Regular.ttf",
+        "b35dd9d2131d5d83a9b87fe9ad22c6288fa3d17688d43302c14da29812417d63",
+    ),
+    (
+        "VT323",
+        "ofl/vt323/VT323-Regular.ttf",
+        "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d",
+    ),
 ];
-const GOOGLE_FONTS_BASE: &str = "https://raw.githubusercontent.com/google/fonts/main/";
+const GOOGLE_FONTS_BASE: &str = "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/";
 
 fn builtin_sizes() -> Vec<Value> {
     [
@@ -943,7 +1009,7 @@ impl App {
     fn refresh_font_lists(&mut self) {
         let gfonts: Vec<Value> = GOOGLE_FONTS
             .iter()
-            .map(|(family, path)| {
+            .map(|(family, path, _)| {
                 let file = fonts_dir().join(Path::new(path).file_name().unwrap());
                 json!({"family": family, "installed": file.exists() || self.fonts.has(family), "busy": self.font_jobs.iter().any(|f| f == family)})
             })
@@ -981,7 +1047,7 @@ impl App {
 
     /// Fetches one of the listed Google Fonts into the app's fonts folder. Called from its download button.
     pub fn download_font(&mut self, family: &str) {
-        let Some((family, rel)) = GOOGLE_FONTS.iter().find(|(f, _)| *f == family).copied() else { return };
+        let Some((family, rel, sha256)) = GOOGLE_FONTS.iter().find(|(f, ..)| *f == family).copied() else { return };
         if self.font_jobs.iter().any(|f| f == family) {
             return;
         }
@@ -989,7 +1055,7 @@ impl App {
         self.refresh_font_lists();
         let post = self.post.clone();
         std::thread::spawn(move || {
-            let result = fetch_font(rel);
+            let result = fetch_font(rel, sha256);
             post(Box::new(move |app| {
                 app.font_jobs.retain(|f| f != family);
                 app.refresh_font_lists();
@@ -1041,7 +1107,7 @@ fn install_font(dest: &Path, data: &[u8]) -> Result<(), String> {
     })
 }
 
-fn fetch_font(rel: &str) -> Result<PathBuf, String> {
+fn fetch_font(rel: &str, sha256: &str) -> Result<PathBuf, String> {
     use std::io::Read;
     let url = format!("{GOOGLE_FONTS_BASE}{}", rel.replace('[', "%5B").replace(']', "%5D").replace(',', "%2C"));
     let resp = ascii_core::net::agent().get(&url).call().map_err(|e| e.to_string())?;
@@ -1049,6 +1115,9 @@ fn fetch_font(rel: &str) -> Result<PathBuf, String> {
     resp.into_reader().take(FONT_MAX + 1).read_to_end(&mut data).map_err(|e| e.to_string())?;
     if data.len() as u64 > FONT_MAX {
         return Err("the file is larger than expected".into());
+    }
+    if format!("{:x}", Sha256::digest(&data)) != sha256 {
+        return Err("the file does not match the expected checksum".into());
     }
     if !ascii_core::fonts::is_font(&data) {
         return Err("the file is not a font".into());

@@ -4,7 +4,7 @@
 %global appid io.github.farprince.asciiwall
 
 Name:           asciiwall
-Version:        0.1.3
+Version:        0.1.4
 Release:        1%{?dist}
 Summary:        Turn images into ASCII-art wallpapers
 
@@ -63,6 +63,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{appid}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{appid}.svg
 
 %changelog
+* Mon Dec 14 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.4-1
+- Downloads time out instead of hanging; the cutout model's checksum is verified before it is loaded
+- Fonts are checked before they are installed, and Google Fonts downloads are pinned to one commit with checksums
+- Much cheaper UI sync; reloading fonts rescans only the user's font folder
+
 * Sun Dec 13 2026 FarPrince <128195764+FarPrince@users.noreply.github.com> - 0.1.3-1
 - Build QML as bytecode only: the binary no longer requires libQt6Qml.so.6(Qt_X.Y_PRIVATE_API), so Qt minor upgrades are no longer blocked by this package
 
