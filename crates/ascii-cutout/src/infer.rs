@@ -53,6 +53,7 @@ fn open() -> Result<Session, String> {
     if !model::is_ready() {
         return Err("the cutout model has not been downloaded".into());
     }
+    model::verify()?;
     let env = environment()?;
     let e = |e: ort::Error| e.to_string();
     // Saving ONNX Runtime's optimised copy of the model was measured: 0.15 s saved per start for 177 MB of disk. Not kept.

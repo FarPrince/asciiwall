@@ -2,6 +2,7 @@ import QtQuick
 import AsciiWall
 
 // The off-screen driver: opens the real window, walks through it and saves screenshots.
+// (a debug build only: a release ignores APP_QML)
 //   QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 APP_QML=tests/driver.qml \
 //   XDG_CONFIG_HOME=<scratch> target/debug/asciiwall --out <dir> --image <file> [--export <file.png>]
 // The steps call the same Engine functions the pointer handlers call. It ends with "driver: done" or "driver: FAILED".

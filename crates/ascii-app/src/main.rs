@@ -21,9 +21,10 @@ fn main() {
     let mut engine = QQmlApplicationEngine::new();
     if let Some(mut engine) = engine.as_mut() {
         engine.as_mut().add_import_path(&QString::from("qrc:/qt/qml"));
-        // APP_QML: another root file (the off-screen test driver)
-        let url = std::env::var("APP_QML")
-            .unwrap_or_else(|_| "qrc:/qt/qml/AsciiWall/qml/Main.qml".into());
+        // APP_QML: another root file (the off-screen test driver). Debug builds only: a release must not run whatever
+        // QML its environment names.
+        let main = "qrc:/qt/qml/AsciiWall/qml/Main.qml".to_string();
+        let url = if cfg!(debug_assertions) { std::env::var("APP_QML").unwrap_or(main) } else { main };
         engine.load(&QUrl::from(url.as_str()));
     }
     if let Some(app) = app.as_mut() {

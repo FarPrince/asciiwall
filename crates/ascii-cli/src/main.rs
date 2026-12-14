@@ -35,7 +35,7 @@ fn fail(msg: &str) -> ! {
 
 fn fonts() -> Fonts {
     let mut f = Fonts::system();
-    f.add_dir(&ascii_cutout::model::data_dir().join("fonts"));
+    f.add_dir(&ascii_core::dirs::fonts_dir());
     f
 }
 

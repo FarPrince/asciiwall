@@ -12,3 +12,4 @@ ab_glyph = { version = "0.2", features = ["variable-fonts"] }
 fontdb = "0.23"
 fast_image_resize = { version = "5", features = ["rayon"] }
 png = "0.18"
+ureq = "2"

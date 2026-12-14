@@ -1,5 +1,5 @@
 // Finds fonts (the system's, and files the user added) and loads one as outlines.
-use ab_glyph::{Font as _, FontArc, FontVec, VariableFont as _};
+use ab_glyph::{Font as _, FontArc, FontRef, FontVec, VariableFont as _};
 use fontdb::{Database, Source};
 use std::path::{Path, PathBuf};
 
@@ -14,6 +14,18 @@ pub struct Font {
     pub family: String,
     pub bold: bool,
     pub font: FontArc,
+}
+
+fn source_path(source: &Source) -> Option<&Path> {
+    match source {
+        Source::File(p) => Some(p.as_path()),
+        Source::SharedFile(p, _) => Some(p.as_path()),
+        _ => None,
+    }
+}
+
+fn source_in(source: &Source, dir: &Path) -> bool {
+    source_path(source).is_some_and(|p| p.starts_with(dir))
 }
 
 const PREFERRED: [&str; 6] = ["JetBrains Mono", "DejaVu Sans Mono", "Hack", "Liberation Mono", "Noto Sans Mono", "Adwaita Mono"];
@@ -33,13 +45,17 @@ impl Fonts {
         }
     }
 
+    /// Forgets the fonts of a user folder and reads it again, leaving the system fonts as scanned (that scan is slow).
+    pub fn rescan_dir(&mut self, dir: &Path) {
+        let stale: Vec<_> = self.db.faces().filter(|f| source_in(&f.source, dir)).map(|f| f.id).collect();
+        for id in stale {
+            self.db.remove_face(id);
+        }
+        self.db.load_fonts_dir(dir);
+    }
+
     fn is_user(&self, source: &Source) -> bool {
-        let path = match source {
-            Source::File(p) => p.as_path(),
-            Source::SharedFile(p, _) => p.as_path(),
-            _ => return false,
-        };
-        self.user_dirs.iter().any(|d| path.starts_with(d))
+        self.user_dirs.iter().any(|d| source_in(source, d))
     }
 
     /// Monospaced text families (icon and emoji fonts left out), plus everything from the user's folders, sorted.
@@ -59,12 +75,7 @@ impl Fonts {
     /// The family name of the font in a file that was loaded.
     pub fn family_of(&self, path: &Path) -> Option<String> {
         self.db.faces().find_map(|f| {
-            let p = match &f.source {
-                Source::File(p) => p.as_path(),
-                Source::SharedFile(p, _) => p.as_path(),
-                _ => return None,
-            };
-            (p == path).then(|| f.families.first().map(|(n, _)| n.clone())).flatten()
+            (source_path(&f.source) == Some(path)).then(|| f.families.first().map(|(n, _)| n.clone())).flatten()
         })
     }
 
@@ -122,5 +133,5 @@ impl Font {
 
 /// Whether the bytes are a font whose outlines can be read.
 pub fn is_font(data: &[u8]) -> bool {
-    FontVec::try_from_vec(data.to_vec()).is_ok()
+    FontRef::try_from_slice(data).is_ok()
 }

@@ -1,12 +1,14 @@
 // The app's state and its worker threads, in plain Rust. Everything here runs on the UI thread except the closures
 // handed to std::thread::spawn, which report back through [Post].
 use ascii_core::atlas::Grid;
+use ascii_core::dirs::{config_dir, fonts_dir};
 use ascii_core::mask::{self, Stroke};
 use ascii_core::pixmap::{place, Placement};
 use ascii_core::settings::{builtin_presets, Settings};
 use ascii_core::{export, render, Cache, Font, Fonts, Frame, Pixmap, Scene, View};
 use ascii_cutout::{infer, model};
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -66,6 +68,21 @@ struct RenderJob {
     view: View,
 }
 
+impl RenderJob {
+    fn scene(&self) -> Scene<'_> {
+        Scene {
+            settings: &self.settings,
+            source: &self.source,
+            mask: self.mask.as_ref().map(|m| m.as_slice()),
+            mask_rev: self.mask_rev,
+            background: self.background.as_deref(),
+            font: &self.font,
+            scale: self.scale,
+            view: self.view,
+        }
+    }
+}
+
 /// The render thread's one-slot inbox: a newer request replaces the waiting one and stops the running one.
 struct RenderQueue {
     slot: Mutex<Option<RenderJob>>,
@@ -116,6 +133,10 @@ pub struct App {
     pub reduced_motion: bool,
     pub window_active: bool,
     dirty: bool,
+    /// The colour scheme for the (seed, dark) it was made from: building it is the dearest part of a snapshot
+    scheme_cache: RefCell<Option<((u32, bool), String)>>,
+    /// The font family list and the Google Fonts list (which touches the disk), until the fonts change
+    font_lists: (Vec<String>, String),
 }
 
 /// Everything QML binds to, gathered in one go.
@@ -159,8 +180,9 @@ fn write_json(path: &Path, v: &Value) {
         let _ = std::fs::create_dir_all(dir);
     }
     let tmp = path.with_extension("json.part");
-    if std::fs::write(&tmp, serde_json::to_string_pretty(v).unwrap_or_default()).is_ok() {
-        let _ = std::fs::rename(&tmp, path);
+    let written = std::fs::write(&tmp, serde_json::to_string_pretty(v).unwrap_or_default()).and_then(|_| std::fs::rename(&tmp, path));
+    if let Err(e) = written {
+        eprintln!("asciiwall: could not save {}: {e}", path.display());
     }
 }
 
@@ -186,15 +208,32 @@ pub fn local_path(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn fonts_dir() -> PathBuf {
-    model::data_dir().join("fonts")
-}
-
 fn load_fonts() -> Fonts {
     let mut f = Fonts::system();
     let _ = std::fs::create_dir_all(fonts_dir());
     f.add_dir(&fonts_dir());
     f
+}
+
+fn name_of(v: &Value) -> &str {
+    v.get("name").and_then(|n| n.as_str()).unwrap_or("")
+}
+
+/// Replaces the entry of that name, or appends one.
+fn upsert(list: &mut Vec<Value>, name: &str, entry: Value) {
+    match list.iter_mut().find(|p| name_of(p) == name) {
+        Some(p) => *p = entry,
+        None => list.push(entry),
+    }
+}
+
+/// Whether there was an entry at `i` to remove.
+fn remove_at(list: &mut Vec<Value>, i: usize) -> bool {
+    let found = i < list.len();
+    if found {
+        list.remove(i);
+    }
+    found
 }
 
 fn fmt_bytes(b: u64) -> String {
@@ -207,7 +246,7 @@ fn fmt_bytes(b: u64) -> String {
 
 impl App {
     pub fn new(post: Post, sink: FrameSink) -> App {
-        let cfg = model::config_dir();
+        let cfg = config_dir();
         let mut settings = Settings::default();
         if let Some(Value::Object(m)) = read_json(&cfg.join("settings.json")) {
             settings.apply(&m);
@@ -243,17 +282,7 @@ impl App {
                             slot = queue.wake.wait(slot).unwrap();
                         }
                     };
-                    let scene = Scene {
-                        settings: &job.settings,
-                        source: &job.source,
-                        mask: job.mask.as_ref().map(|m| m.as_slice()),
-                        mask_rev: job.mask_rev,
-                        background: job.background.as_deref(),
-                        font: &job.font,
-                        scale: job.scale,
-                        view: job.view,
-                    };
-                    if let Some(frame) = render(&scene, &mut cache, &queue.cancel) {
+                    if let Some(frame) = render(&job.scene(), &mut cache, &queue.cancel) {
                         sink(frame);
                         let id = job.id;
                         post(Box::new(move |app| {
@@ -309,7 +338,10 @@ impl App {
             reduced_motion: crate::desktop::reduced_motion(),
             window_active: true,
             dirty: false,
+            scheme_cache: RefCell::new(None),
+            font_lists: (Vec::new(), String::new()),
         };
+        app.refresh_font_lists();
         if let Some(path) = app.ui.get("lastImage").and_then(|v| v.as_str()).map(String::from) {
             if Path::new(&path).exists() {
                 app.open_image(&path);
@@ -345,18 +377,18 @@ impl App {
             }
             _ => String::new(),
         };
-        let gfonts: Vec<Value> = GOOGLE_FONTS
-            .iter()
-            .map(|(family, path)| {
-                let file = fonts_dir().join(Path::new(path).file_name().unwrap());
-                json!({"family": family, "installed": file.exists() || self.fonts.has(family), "busy": self.font_jobs.iter().any(|f| f == family)})
-            })
-            .collect();
+        let (seed, dark) = (self.seed(), self.dark());
+        let mut cache = self.scheme_cache.borrow_mut();
+        if cache.as_ref().map(|c| c.0) != Some((seed, dark)) {
+            *cache = Some(((seed, dark), crate::scheme::scheme_json(seed, dark)));
+        }
+        let scheme = cache.as_ref().map(|c| c.1.clone()).unwrap_or_default();
+        drop(cache);
         Snapshot {
             cfg: self.settings.to_json(),
             ui: Value::Object(self.ui.clone()).to_string(),
-            scheme: crate::scheme::scheme_json(self.seed(), self.dark()),
-            dark: self.dark(),
+            scheme,
+            dark,
             reduced_motion: self.reduced_motion,
             window_active: self.window_active,
             has_image: self.source.is_some(),
@@ -366,7 +398,7 @@ impl App {
             busy: self.busy,
             exporting: self.exporting,
             last_export: self.last_export.clone(),
-            fonts: self.fonts.families(),
+            fonts: self.font_lists.0.clone(),
             font_name: self.font.as_ref().map(|f| f.family.clone()).unwrap_or_default(),
             presets: Value::Array(self.presets.clone()).to_string(),
             sizes: Value::Array(self.sizes.clone()).to_string(),
@@ -379,7 +411,7 @@ impl App {
             downloading: self.downloading,
             download_progress: self.download_progress,
             runtime_error: self.runtime_error.clone(),
-            gfonts: Value::Array(gfonts).to_string(),
+            gfonts: self.font_lists.1.clone(),
             view: self.view,
         }
     }
@@ -447,7 +479,7 @@ impl App {
             return;
         }
         self.dirty = false;
-        let cfg = model::config_dir();
+        let cfg = config_dir();
         write_json(&cfg.join("settings.json"), &Value::Object(self.settings.to_value()));
         write_json(&cfg.join("ui.json"), &Value::Object(self.ui.clone()));
         write_json(&cfg.join("presets.json"), &Value::Array(self.presets.clone()));
@@ -469,19 +501,12 @@ impl App {
         if name.is_empty() {
             return;
         }
-        let entry = json!({"name": name, "style": self.settings.style()});
-        match self.presets.iter_mut().find(|p| p.get("name").and_then(|n| n.as_str()) == Some(name)) {
-            Some(p) => *p = entry,
-            None => self.presets.push(entry),
-        }
+        upsert(&mut self.presets, name, json!({"name": name, "style": self.settings.style()}));
         self.dirty = true;
         self.toast(format!("Saved the style “{name}”"));
     }
     pub fn delete_preset(&mut self, i: usize) {
-        if i < self.presets.len() {
-            self.presets.remove(i);
-            self.dirty = true;
-        }
+        self.dirty |= remove_at(&mut self.presets, i);
     }
     /// Puts back the built-in styles that were deleted (or changed); the user's own stay.
     pub fn restore_presets(&mut self) {
@@ -489,8 +514,7 @@ impl App {
         self.dirty = true;
     }
     fn restore(list: &mut Vec<Value>, builtin: Vec<Value>) {
-        let name = |v: &Value| v.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
-        let own: Vec<Value> = list.iter().filter(|p| !builtin.iter().any(|b| name(b) == name(p))).cloned().collect();
+        let own: Vec<Value> = list.iter().filter(|p| !builtin.iter().any(|b| name_of(b) == name_of(p))).cloned().collect();
         *list = builtin;
         list.extend(own);
     }
@@ -511,19 +535,12 @@ impl App {
         if name.is_empty() {
             return;
         }
-        let entry = json!({"name": name, "w": self.settings.width, "h": self.settings.height});
-        match self.sizes.iter_mut().find(|p| p.get("name").and_then(|n| n.as_str()) == Some(name)) {
-            Some(p) => *p = entry,
-            None => self.sizes.push(entry),
-        }
+        upsert(&mut self.sizes, name, json!({"name": name, "w": self.settings.width, "h": self.settings.height}));
         self.dirty = true;
         self.toast(format!("Saved the size “{name}”"));
     }
     pub fn delete_size(&mut self, i: usize) {
-        if i < self.sizes.len() {
-            self.sizes.remove(i);
-            self.dirty = true;
-        }
+        self.dirty |= remove_at(&mut self.sizes, i);
     }
     pub fn restore_sizes(&mut self) {
         Self::restore(&mut self.sizes, builtin_sizes());
@@ -877,17 +894,7 @@ impl App {
         }
         let post = self.post.clone();
         std::thread::spawn(move || {
-            let scene = Scene {
-                settings: &job.settings,
-                source: &job.source,
-                mask: job.mask.as_ref().map(|m| m.as_slice()),
-                mask_rev: job.mask_rev,
-                background: job.background.as_deref(),
-                font: &job.font,
-                scale: 1.0,
-                view: View::Normal,
-            };
-            let result = render(&scene, &mut Cache::default(), &AtomicBool::new(false))
+            let result = render(&job.scene(), &mut Cache::default(), &AtomicBool::new(false))
                 .ok_or_else(|| "the render was interrupted".to_string())
                 .and_then(|f| export::write_png(Path::new(&path), f.w, f.h, &f.rgba, &job.settings.png_compression));
             post(Box::new(move |app| {
@@ -911,16 +918,7 @@ impl App {
     /// The wallpaper's characters as text.
     pub fn text(&self) -> String {
         let Some(job) = self.export_job() else { return String::new() };
-        let scene = Scene {
-            settings: &job.settings,
-            source: &job.source,
-            mask: job.mask.as_ref().map(|m| m.as_slice()),
-            mask_rev: job.mask_rev,
-            background: None,
-            font: &job.font,
-            scale: 1.0,
-            view: View::Normal,
-        };
+        let scene = Scene { background: None, ..job.scene() };
         ascii_core::render::text(&scene, &mut Cache::default())
     }
 
@@ -936,18 +934,38 @@ impl App {
     // ── fonts ──
 
     fn reload_fonts(&mut self) {
-        self.fonts = load_fonts();
+        self.fonts.rescan_dir(&fonts_dir());
         self.font = self.fonts.load(&self.settings.font_family, self.settings.bold);
+        self.refresh_font_lists();
     }
 
-    /// Copies a font file into the app's fonts folder and selects it.
+    /// Rebuilds what `snapshot` shows of the fonts. Call after the fonts, or the downloads in progress, change.
+    fn refresh_font_lists(&mut self) {
+        let gfonts: Vec<Value> = GOOGLE_FONTS
+            .iter()
+            .map(|(family, path)| {
+                let file = fonts_dir().join(Path::new(path).file_name().unwrap());
+                json!({"family": family, "installed": file.exists() || self.fonts.has(family), "busy": self.font_jobs.iter().any(|f| f == family)})
+            })
+            .collect();
+        self.font_lists = (self.fonts.families(), Value::Array(gfonts).to_string());
+    }
+
+    /// Copies a font file into the app's fonts folder and selects it. The file is checked first, so a bad one never
+    /// replaces a font of the same name that is already there.
     pub fn add_font_file(&mut self, path: &str) {
         let path = local_path(path);
         let src = Path::new(&path);
         let Some(name) = src.file_name() else { return };
+        let data = match read_font(src) {
+            Ok(d) => d,
+            Err(e) => {
+                self.toast(e);
+                return;
+            }
+        };
         let dest = fonts_dir().join(name);
-        let _ = std::fs::create_dir_all(fonts_dir());
-        if let Err(e) = std::fs::copy(src, &dest) {
+        if let Err(e) = install_font(&dest, &data) {
             self.toast(format!("Could not add the font: {e}"));
             return;
         }
@@ -957,11 +975,7 @@ impl App {
                 self.set("fontFamily", family.clone().into());
                 self.toast(format!("Added {family}"));
             }
-            None => {
-                let _ = std::fs::remove_file(&dest);
-                self.reload_fonts();
-                self.toast("That file is not a font this app can read");
-            }
+            None => self.toast("That file is not a font this app can read"),
         }
     }
 
@@ -972,11 +986,13 @@ impl App {
             return;
         }
         self.font_jobs.push(family.to_string());
+        self.refresh_font_lists();
         let post = self.post.clone();
         std::thread::spawn(move || {
             let result = fetch_font(rel);
             post(Box::new(move |app| {
                 app.font_jobs.retain(|f| f != family);
+                app.refresh_font_lists();
                 match result {
                     Ok(dest) => {
                         app.reload_fonts();
@@ -995,20 +1011,49 @@ fn matte_path(hash: &str) -> PathBuf {
     model::cache_dir().join("mattes").join(format!("{hash}.png"))
 }
 
+/// The most a font file may be (the biggest of the listed ones is well under this).
+const FONT_MAX: u64 = 8 << 20;
+
+/// Reads a file the user picked, and checks that it is a font and not absurdly large.
+fn read_font(path: &Path) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut data = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(FONT_MAX + 1).read_to_end(&mut data))
+        .map_err(|e| format!("Could not read the font: {e}"))?;
+    if data.len() as u64 > FONT_MAX {
+        return Err("That font file is too large".into());
+    }
+    if !ascii_core::fonts::is_font(&data) {
+        return Err("That file is not a font this app can read".into());
+    }
+    Ok(data)
+}
+
+/// Writes the font next to its final name and renames it into place.
+fn install_font(dest: &Path, data: &[u8]) -> Result<(), String> {
+    std::fs::create_dir_all(fonts_dir()).map_err(|e| e.to_string())?;
+    let part = dest.with_extension("part");
+    std::fs::write(&part, data).map_err(|e| e.to_string())?;
+    std::fs::rename(&part, dest).map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        e.to_string()
+    })
+}
+
 fn fetch_font(rel: &str) -> Result<PathBuf, String> {
     use std::io::Read;
     let url = format!("{GOOGLE_FONTS_BASE}{}", rel.replace('[', "%5B").replace(']', "%5D").replace(',', "%2C"));
-    let resp = ureq::get(&url).call().map_err(|e| e.to_string())?;
+    let resp = ascii_core::net::agent().get(&url).call().map_err(|e| e.to_string())?;
     let mut data = Vec::new();
-    resp.into_reader().take(8 << 20).read_to_end(&mut data).map_err(|e| e.to_string())?;
+    resp.into_reader().take(FONT_MAX + 1).read_to_end(&mut data).map_err(|e| e.to_string())?;
+    if data.len() as u64 > FONT_MAX {
+        return Err("the file is larger than expected".into());
+    }
     if !ascii_core::fonts::is_font(&data) {
         return Err("the file is not a font".into());
     }
-    let dir = fonts_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let dest = dir.join(Path::new(rel).file_name().unwrap());
-    let part = dest.with_extension("part");
-    std::fs::write(&part, &data).map_err(|e| e.to_string())?;
-    std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+    let dest = fonts_dir().join(Path::new(rel).file_name().unwrap());
+    install_font(&dest, &data)?;
     Ok(dest)
 }
