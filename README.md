@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
+  <img src="https://img.shields.io/badge/license-GPLv3-blue" alt="GPL-3.0-or-later license">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Qt%20Quick-orange" alt="Rust and Qt Quick">
 </p>
 
@@ -112,4 +112,4 @@ cargo test -p ascii-core
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The example uses a public-domain painting. Vendored KDAB code keeps its own SPDX headers.
+GPL-3.0-or-later. See [LICENSE](LICENSE). The example uses a public-domain painting. Vendored KDAB code keeps its own SPDX headers.
