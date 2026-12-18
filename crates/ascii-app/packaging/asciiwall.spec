@@ -8,9 +8,9 @@ Version:        0.1.4
 Release:        1%{?dist}
 Summary:        Turn images into ASCII-art wallpapers
 
-# The program is MIT. The Rust crates built into it are under MIT, Apache-2.0, BSD and similar licences,
+# The program is GPL-3.0-or-later. The Rust crates built into it are under MIT, Apache-2.0, BSD and similar licences,
 # and the Material Icons font built into it is Apache-2.0.
-License:        MIT AND Apache-2.0
+License:        GPL-3.0-or-later AND Apache-2.0
 URL:            https://github.com/FarPrince/asciiwall
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 
