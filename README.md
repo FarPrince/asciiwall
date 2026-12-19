@@ -14,7 +14,9 @@
   <img src="docs/images/presets.png" width="760" alt="A sunset image next to three ASCII renderings made with the Warm ramp, Symbols and Bold dither presets">
 </p>
 
-<!-- TODO screenshot of the app window: docs/images/app.png (tests/driver.qml can save one off-screen) -->
+<p align="center">
+  <img src="docs/images/app.png" width="760" alt="The asciiwall window: the Effects page on the left and a live preview of a classical painting rendered as coloured ASCII characters on the right, with preset tabs and the Export PNG button along the bottom">
+</p>
 
 ## Features
 
